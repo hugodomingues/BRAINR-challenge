@@ -1,0 +1,42 @@
+import { toSubmitError } from './errors/parsers';
+import type { ErrorFormat, SubmitResult } from './errors/types';
+
+/** How to submit a form. Same shape as the `submit` object of a form schema. */
+export interface SubmitConfig {
+  method: 'POST' | 'PUT' | 'PATCH';
+  url: string;
+  errorFormat: ErrorFormat;
+}
+
+export const NETWORK_ERROR = 'Could not reach the server. Check your connection.';
+
+async function readJson(response: Response): Promise<unknown> {
+  try {
+    return await response.json();
+  } catch {
+    // Empty or non-JSON body: the parsers fall back to generic messages.
+    return undefined;
+  }
+}
+
+/** Sends a form payload and turns every outcome into a SubmitResult. Never throws. */
+export async function submit<T>(config: SubmitConfig, payload: unknown): Promise<SubmitResult<T>> {
+  let response: Response;
+  try {
+    response = await fetch(config.url, {
+      method: config.method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    // No response at all (offline, DNS, CORS): there is no status for a parser to use.
+    return { ok: false, error: { kind: 'unexpected', message: NETWORK_ERROR } };
+  }
+
+  const body = await readJson(response);
+  if (response.ok) {
+    // Success bodies are trusted for now: checking them would need one type guard per endpoint.
+    return { ok: true, data: body as T };
+  }
+  return { ok: false, error: toSubmitError(config.errorFormat, response.status, body) };
+}

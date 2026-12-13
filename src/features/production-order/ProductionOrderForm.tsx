@@ -1,10 +1,16 @@
 import { useState, type FormEvent } from 'react';
+import type { SubmitConfig } from '../../api/http';
+import { FormField } from '../../forms/FormField';
+import { SubmitErrorBanner } from '../../forms/SubmitErrorBanner';
+import { useSubmit } from '../../forms/useSubmit';
 
 const PRODUCTS = [
   { code: 'PRD-A', name: 'Product A' },
   { code: 'PRD-B', name: 'Product B' },
   { code: 'PRD-C', name: 'Product C' },
 ];
+
+const SUBMIT: SubmitConfig = { method: 'POST', url: '/api/production-orders', errorFormat: 'errors-array' };
 
 function today(): string {
   const now = new Date();
@@ -17,72 +23,81 @@ export function ProductionOrderForm() {
   const [product, setProduct] = useState('PRD-A');
   const [quantity, setQuantity] = useState('100');
   const [productionDate, setProductionDate] = useState(today());
-  const [saving, setSaving] = useState(false);
-  const [message, setMessage] = useState<string | null>(null);
+  const { state, error, run, fail, clearFieldError, fieldError } = useSubmit(SUBMIT);
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
 
     if (quantity === '') {
-      setMessage('Quantity is required');
+      fail({ kind: 'validation', fieldErrors: { quantity: 'Quantity is required' }, formErrors: [] });
       return;
     }
 
-    setSaving(true);
-    setMessage(null);
-    try {
-      const response = await fetch('/api/production-orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          productCode: product,
-          quantity: Number(quantity),
-          productionDate,
-        }),
-      });
-
-      if (response.ok) {
-        setMessage('Saved');
-      } else {
-        setMessage('Error saving production order');
-      }
-    } catch {
-      setMessage('Error saving production order');
-    } finally {
-      setSaving(false);
-    }
+    await run({ productCode: product, quantity: Number(quantity), productionDate });
   }
 
   return (
-    <form className="card" onSubmit={handleSubmit}>
+    <form className="card" onSubmit={handleSubmit} noValidate>
       <h2>Production Order</h2>
 
-      <label>
-        Product
-        <select value={product} onChange={(e) => setProduct(e.target.value)}>
-          {PRODUCTS.map((p) => (
-            <option key={p.code} value={p.code}>
-              {p.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      <FormField label="Product" error={fieldError('productCode')}>
+        {(control) => (
+          <select
+            {...control}
+            value={product}
+            onChange={(e) => {
+              setProduct(e.target.value);
+              clearFieldError('productCode');
+            }}
+          >
+            {PRODUCTS.map((p) => (
+              <option key={p.code} value={p.code}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </FormField>
 
-      <label>
-        Quantity
-        <input type="number" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-      </label>
+      <FormField label="Quantity" error={fieldError('quantity')}>
+        {(control) => (
+          <input
+            {...control}
+            type="number"
+            value={quantity}
+            onChange={(e) => {
+              setQuantity(e.target.value);
+              clearFieldError('quantity');
+            }}
+          />
+        )}
+      </FormField>
 
-      <label>
-        Production date
-        <input type="date" value={productionDate} onChange={(e) => setProductionDate(e.target.value)} />
-      </label>
+      <FormField label="Production date" error={fieldError('productionDate')}>
+        {(control) => (
+          <input
+            {...control}
+            type="date"
+            value={productionDate}
+            onChange={(e) => {
+              setProductionDate(e.target.value);
+              clearFieldError('productionDate');
+            }}
+          />
+        )}
+      </FormField>
 
-      <button type="submit" disabled={saving}>
-        {saving ? 'Saving…' : 'Save'}
+      <SubmitErrorBanner error={error} />
+
+      <button type="submit" disabled={state.status === 'saving'}>
+        {state.status === 'saving' ? 'Saving…' : 'Save'}
       </button>
 
-      {message && <p className="message">{message}</p>}
+      {state.status === 'saved' && (
+        <p className="message" role="status">
+          Saved
+        </p>
+      )}
     </form>
   );
 }

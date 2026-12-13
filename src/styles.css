@@ -242,3 +242,44 @@ body {
   margin: 0;
   color: var(--text-main);
 }
+
+/* Fields and errors -------------------------------------------------------- */
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-tiny);
+}
+
+.card input[aria-invalid='true'],
+.card select[aria-invalid='true'] {
+  border-color: var(--borders-form-error);
+}
+
+.field-error {
+  font-size: var(--text-200);
+  color: var(--semantic-negative-main);
+}
+
+.banner {
+  display: flex;
+  flex-direction: column;
+  gap: var(--spacing-tiny);
+  padding: var(--spacing-x-short) var(--spacing-short);
+  border-left: 4px solid;
+  border-radius: var(--corner-radius-soft);
+}
+
+.banner p {
+  margin: 0;
+}
+
+.banner-negative {
+  background: var(--semantic-negative-light);
+  border-left-color: var(--semantic-negative-main);
+}
+
+.banner-critical {
+  background: var(--semantic-critical-light);
+  border-left-color: var(--semantic-critical-main);
+}

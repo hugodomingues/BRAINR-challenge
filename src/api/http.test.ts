@@ -1,6 +1,6 @@
 // Runs against the in-browser mock server installed by src/test/setup.ts.
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { NETWORK_ERROR, submit, type SubmitConfig } from './http';
+import { getJson, NETWORK_ERROR, submit, type SubmitConfig } from './http';
 
 const productionOrders: SubmitConfig = {
   method: 'POST',
@@ -128,5 +128,28 @@ describe('submit failures outside the contract', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(validOrder),
     });
+  });
+});
+
+describe('getJson', () => {
+  it('returns the parsed body', async () => {
+    await expect(getJson('/api/products')).resolves.toEqual([
+      { code: 'PRD-A', name: 'Product A' },
+      { code: 'PRD-B', name: 'Product B' },
+      { code: 'PRD-C', name: 'Product C' },
+    ]);
+  });
+
+  it('throws on a non-2xx status', async () => {
+    await expect(getJson('/api/nowhere')).rejects.toThrow('GET /api/nowhere failed with status 404');
+  });
+
+  it('passes the abort signal to fetch', async () => {
+    const spy = vi.spyOn(globalThis, 'fetch');
+    const controller = new AbortController();
+
+    await getJson('/api/products', controller.signal);
+
+    expect(spy).toHaveBeenCalledWith('/api/products', { signal: controller.signal });
   });
 });

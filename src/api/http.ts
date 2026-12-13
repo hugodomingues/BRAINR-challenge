@@ -19,6 +19,18 @@ async function readJson(response: Response): Promise<unknown> {
   }
 }
 
+/**
+ * Reads a JSON resource. Throws on network failures, non-2xx statuses and non-JSON bodies:
+ * unlike a submit, a failed read has nothing to show per field, so callers only need to know it failed.
+ */
+export async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) {
+    throw new Error(`GET ${url} failed with status ${response.status}`);
+  }
+  return response.json();
+}
+
 /** Sends a form payload and turns every outcome into a SubmitResult. Never throws. */
 export async function submit<T>(config: SubmitConfig, payload: unknown): Promise<SubmitResult<T>> {
   let response: Response;

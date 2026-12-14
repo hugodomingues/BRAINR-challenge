@@ -21,6 +21,7 @@ const validInspection = { productCode: 'PRD-B', result: 'APPROVED', inspectionDa
 
 afterEach(() => {
   vi.restoreAllMocks();
+  window.history.replaceState(null, '', '/');
 });
 
 describe('submit to POST /api/production-orders', () => {
@@ -150,6 +151,28 @@ describe('getJson', () => {
 
     await getJson('/api/products', controller.signal);
 
-    expect(spy).toHaveBeenCalledWith('/api/products', { signal: controller.signal });
+    expect(spy).toHaveBeenCalledWith('/api/products', { signal: controller.signal, headers: {} });
+  });
+});
+
+describe('tenant header', () => {
+  it('sends X-Tenant on reads and submits when the page URL names a client', async () => {
+    window.history.replaceState(null, '', '/?tenant=acme');
+    const spy = vi.spyOn(globalThis, 'fetch');
+
+    await getJson('/api/products');
+    await submit(productionOrders, validOrder);
+
+    expect(spy.mock.calls[0][1]?.headers).toEqual({ 'X-Tenant': 'acme' });
+    expect(spy.mock.calls[1][1]?.headers).toEqual({ 'Content-Type': 'application/json', 'X-Tenant': 'acme' });
+  });
+
+  it.each(['/', '/?tenant=', '/?tenant=%20'])('sends no X-Tenant for %s', async (url) => {
+    window.history.replaceState(null, '', url);
+    const spy = vi.spyOn(globalThis, 'fetch');
+
+    await getJson('/api/products');
+
+    expect(spy.mock.calls[0][1]?.headers).toEqual({});
   });
 });

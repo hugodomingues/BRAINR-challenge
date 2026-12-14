@@ -7,7 +7,7 @@
 // Treat this folder as "the backend": your frontend code should talk to it
 // only through HTTP (fetch), never by importing from it.
 
-import { routes, type MockResponse } from './routes';
+import { matchPath, routes, type MockResponse } from './routes';
 
 export interface MockServerOptions {
   latencyMs?: number;
@@ -64,16 +64,21 @@ export function installMockServer({ latencyMs = 400 }: MockServerOptions = {}): 
       await new Promise((resolve) => setTimeout(resolve, latencyMs));
     }
 
-    const route = routes.find((r) => r.method === method && r.path === url.pathname);
-    if (!route) {
-      return toResponse({ status: 404, body: { message: `No route for ${method} ${url.pathname}` } });
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+
+    for (const route of routes) {
+      if (route.method !== method) continue;
+      const params = matchPath(route.path, url.pathname);
+      if (!params) continue;
+
+      try {
+        return toResponse(route.handle({ method, path: url.pathname, params, query: url.searchParams, headers, body }));
+      } catch (error) {
+        console.error('[mock-server]', error);
+        return toResponse({ status: 500, body: { message: 'Internal server error' } });
+      }
     }
 
-    try {
-      return toResponse(route.handle({ method, path: url.pathname, query: url.searchParams, body }));
-    } catch (error) {
-      console.error('[mock-server]', error);
-      return toResponse({ status: 500, body: { message: 'Internal server error' } });
-    }
+    return toResponse({ status: 404, body: { message: `No route for ${method} ${url.pathname}` } });
   };
 }

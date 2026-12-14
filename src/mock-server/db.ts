@@ -11,6 +11,7 @@ export interface ProductionOrderRecord {
   productCode: string;
   quantity: number;
   productionDate: string; // YYYY-MM-DD
+  batchNumber: string | null; // optional, used by some clients
   createdAt: string; // ISO timestamp
 }
 

@@ -1,5 +1,6 @@
 import { toSubmitError } from './errors/parsers';
 import type { ErrorFormat, SubmitResult } from './errors/types';
+import { tenantHeaders } from './tenant';
 
 /** How to submit a form. Same shape as the `submit` object of a form schema. */
 export interface SubmitConfig {
@@ -24,7 +25,7 @@ async function readJson(response: Response): Promise<unknown> {
  * unlike a submit, a failed read has nothing to show per field, so callers only need to know it failed.
  */
 export async function getJson(url: string, signal?: AbortSignal): Promise<unknown> {
-  const response = await fetch(url, { signal });
+  const response = await fetch(url, { signal, headers: tenantHeaders() });
   if (!response.ok) {
     throw new Error(`GET ${url} failed with status ${response.status}`);
   }
@@ -37,7 +38,7 @@ export async function submit<T>(config: SubmitConfig, payload: unknown): Promise
   try {
     response = await fetch(config.url, {
       method: config.method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...tenantHeaders() },
       body: JSON.stringify(payload),
     });
   } catch {

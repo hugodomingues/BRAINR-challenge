@@ -6,6 +6,7 @@
 // inconsistency of the backend and is not expected to change soon.
 
 import { db, nextId, todayIso, type InspectionResult } from './db';
+import { findForm, listForms } from './forms';
 
 export interface MockResponse {
   status: number;
@@ -15,14 +16,42 @@ export interface MockResponse {
 export interface MockRequest {
   method: string;
   path: string;
+  /** Values of the `:name` segments of the route's path. */
+  params: Record<string, string>;
   query: URLSearchParams;
+  headers: Headers;
   body: unknown;
 }
 
 export interface Route {
   method: string;
+  /** Exact path, or a pattern with `:name` segments such as `/api/forms/:id`. */
   path: string;
   handle: (request: MockRequest) => MockResponse;
+}
+
+/** The `:name` values when `pathname` fits `pattern`, or null when it does not. */
+export function matchPath(pattern: string, pathname: string): Record<string, string> | null {
+  const patternParts = pattern.split('/');
+  const pathParts = pathname.split('/');
+  if (patternParts.length !== pathParts.length) return null;
+
+  const params: Record<string, string> = {};
+  for (const [index, part] of patternParts.entries()) {
+    const actual = pathParts[index];
+    if (part.startsWith(':')) {
+      if (actual === '') return null;
+      try {
+        params[part.slice(1)] = decodeURIComponent(actual);
+      } catch {
+        // Malformed escape such as `%E0`: not a path this route serves.
+        return null;
+      }
+    } else if (part !== actual) {
+      return null;
+    }
+  }
+  return params;
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -42,6 +71,26 @@ const listProducts: Route = {
   method: 'GET',
   path: '/api/products',
   handle: () => ({ status: 200, body: db.products }),
+};
+
+// ---------------------------------------------------------------------------
+// GET /api/forms           list of forms, for the navigation
+// GET /api/forms/:id       one form definition, with the client's changes
+// The client (tenant) comes from the X-Tenant header. Unknown or missing: base forms.
+// ---------------------------------------------------------------------------
+const listFormDefinitions: Route = {
+  method: 'GET',
+  path: '/api/forms',
+  handle: () => ({ status: 200, body: listForms() }),
+};
+
+const getFormDefinition: Route = {
+  method: 'GET',
+  path: '/api/forms/:id',
+  handle: ({ params, headers }) => {
+    const form = findForm(params.id, headers.get('X-Tenant'));
+    return form ? { status: 200, body: form } : { status: 404, body: { message: `Form ${params.id} not found` } };
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -79,6 +128,11 @@ const createProductionOrder: Route = {
       errors.push({ field: 'productionDate', code: 'DATE_IN_PAST', message: 'Production date cannot be in the past.' });
     }
 
+    const batchNumber = input.batchNumber ?? null;
+    if (batchNumber !== null && (typeof batchNumber !== 'string' || batchNumber.trim() === '')) {
+      errors.push({ field: 'batchNumber', code: 'INVALID_BATCH_NUMBER', message: 'Batch number must be a non-empty text.' });
+    }
+
     if (errors.length > 0) {
       return { status: 422, body: { errors } };
     }
@@ -106,6 +160,7 @@ const createProductionOrder: Route = {
       productCode: input.productCode as string,
       quantity: quantity as number,
       productionDate: productionDate as string,
+      batchNumber: batchNumber as string | null,
       createdAt: new Date().toISOString(),
     };
     db.productionOrders.push(record);
@@ -168,4 +223,10 @@ const createQualityInspection: Route = {
   },
 };
 
-export const routes: Route[] = [listProducts, createProductionOrder, createQualityInspection];
+export const routes: Route[] = [
+  listProducts,
+  listFormDefinitions,
+  getFormDefinition,
+  createProductionOrder,
+  createQualityInspection,
+];

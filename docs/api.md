@@ -4,6 +4,8 @@ O backend é simulado em `src/mock-server` e responde a pedidos `fetch` para cam
 
 Todas as datas usam o formato `YYYY-MM-DD`. "Hoje" é a data local do browser.
 
+**Cliente (tenant):** os pedidos podem indicar o cliente no header `X-Tenant` (por ex. `X-Tenant: acme`). Hoje só `GET /api/forms/:id` o usa. Sem header, ou com um cliente desconhecido, o backend responde com os dados base.
+
 > **Nota:** os dois endpoints de negócio foram desenvolvidos por equipas diferentes em alturas diferentes, por isso **os formatos de erro não são iguais**. É uma inconsistência conhecida do backend e não está prevista a sua correção.
 
 ---
@@ -23,13 +25,73 @@ Lista de produtos.
 
 ---
 
+## `GET /api/forms`
+
+Lista dos forms disponíveis, para construir a navegação.
+
+**200**
+```json
+[
+  { "id": "production-order", "title": "Production Order" },
+  { "id": "quality-inspection", "title": "Quality Inspection" }
+]
+```
+
+---
+
+## `GET /api/forms/:id`
+
+Definição de um form, já com as alterações do cliente indicado em `X-Tenant`. O frontend não conhece os clientes: recebe sempre uma definição final.
+
+**200**
+```json
+{
+  "id": "production-order",
+  "title": "Production Order",
+  "submit": { "method": "POST", "url": "/api/production-orders", "errorFormat": "errors-array" },
+  "fields": [
+    { "name": "productCode", "type": "select", "label": "Product", "required": true, "default": "PRD-A",
+      "options": { "source": "/api/products", "value": "code", "label": "name" } },
+    { "name": "quantity", "type": "number", "label": "Quantity", "required": true, "default": 100 },
+    { "name": "productionDate", "type": "date", "label": "Production date", "required": true, "default": "$today" }
+  ]
+}
+```
+
+**404** `{ "message": "Form <id> not found" }`
+
+**Definição de um form**
+
+| Propriedade | Descrição |
+| ----------- | --------- |
+| `id`, `title` | Identificador e título do form |
+| `submit` | `method` (`POST`, `PUT` ou `PATCH`), `url` e `errorFormat`: `errors-array` (formato de `/api/production-orders`) ou `field-errors-map` (formato de `/api/quality-inspections`) |
+| `fields` | Lista de campos, pela ordem em que são apresentados |
+
+Propriedades comuns a todos os campos: `name` (nome no pedido enviado e chave dos erros), `type`, `label` e `required` (opcional).
+
+| `type` | Propriedades próprias (todas opcionais, exceto `options`) |
+| ------ | --------------------------------------------------------- |
+| `text` | `default` (texto) |
+| `number` | `default`, `min`, `max` (números), `integer` (booleano) |
+| `date` | `default`, `min`, `max`: data `YYYY-MM-DD` ou `"$today"` (o dia de hoje no browser) |
+| `select` | `default` (texto); `options`: lista `[{ "value", "label" }]`, ou `{ "source", "value", "label" }` para carregar as opções de um endpoint que devolve uma lista de objetos (`value` e `label` indicam as propriedades a ler) |
+
+Campos vazios são enviados como `null`. Os campos `number` são enviados como números.
+
+**Alterações por cliente**
+
+Cada cliente pode acrescentar campos a um form e alterar propriedades dos existentes (exceto `name` e `type`). Exemplo atual: o cliente `acme` tem o campo obrigatório `batchNumber` (texto) no Production Order, e a quantidade por omissão é 500.
+
+---
+
 ## `POST /api/production-orders`
 
 Cria uma ordem de produção.
 
 **Pedido**
 ```json
-{ "productCode": "PRD-A", "quantity": 100, "productionDate": "2026-12-11" }
+{ "productCode": "PRD-A", "quantity": 100, "productionDate": "2026-12-11", "batchNumber": "B-42" }
 ```
 
 **Regras**
@@ -37,10 +99,11 @@ Cria uma ordem de produção.
 - `quantity` é um número inteiro positivo, no máximo 5000 (capacidade da fábrica).
 - `productionDate` não pode ser anterior a hoje.
 - Só pode existir uma ordem por produto e por data.
+- `batchNumber` é opcional (usado por alguns clientes). Se vier, e não for `null`, tem de ser um texto não vazio.
 
 **201 Created**
 ```json
-{ "id": "PO-00001", "productCode": "PRD-A", "quantity": 100, "productionDate": "2026-12-11", "createdAt": "2026-12-11T09:30:00.000Z" }
+{ "id": "PO-00001", "productCode": "PRD-A", "quantity": 100, "productionDate": "2026-12-11", "batchNumber": "B-42", "createdAt": "2026-12-11T09:30:00.000Z" }
 ```
 
 **422 Unprocessable Entity**: erros de validação
@@ -62,7 +125,7 @@ Cria uma ordem de produção.
 }
 ```
 
-Códigos de erro possíveis: `UNKNOWN_PRODUCT`, `INVALID_QUANTITY`, `MAX_CAPACITY`, `INVALID_DATE`, `DATE_IN_PAST`, `DUPLICATE_ORDER`.
+Códigos de erro possíveis: `UNKNOWN_PRODUCT`, `INVALID_QUANTITY`, `MAX_CAPACITY`, `INVALID_DATE`, `DATE_IN_PAST`, `INVALID_BATCH_NUMBER`, `DUPLICATE_ORDER`.
 
 ---
 

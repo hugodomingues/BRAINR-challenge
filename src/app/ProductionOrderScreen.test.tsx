@@ -1,15 +1,21 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { ProductionOrderForm } from './ProductionOrderForm';
+import { FormScreen } from './FormScreen';
+
+/** Opens the screen as the app does: its definition comes from GET /api/forms/production-order. */
+async function openScreen() {
+  render(<FormScreen formId="production-order" />);
+  await screen.findByRole('heading', { name: 'Production Order' });
+}
 
 async function save() {
   await userEvent.click(screen.getByRole('button', { name: 'Save' }));
 }
 
-describe('ProductionOrderForm', () => {
+describe('Production Order screen', () => {
   it('saves a production order', async () => {
-    render(<ProductionOrderForm />);
+    await openScreen();
 
     await save();
 
@@ -17,7 +23,7 @@ describe('ProductionOrderForm', () => {
   });
 
   it('shows the server validation errors next to each field', async () => {
-    render(<ProductionOrderForm />);
+    await openScreen();
     const quantity = screen.getByLabelText('Quantity');
     const date = screen.getByLabelText('Production date');
 
@@ -34,7 +40,7 @@ describe('ProductionOrderForm', () => {
   });
 
   it('clears a field error when that field is edited', async () => {
-    render(<ProductionOrderForm />);
+    await openScreen();
     const quantity = screen.getByLabelText('Quantity');
 
     await userEvent.clear(quantity);
@@ -49,7 +55,7 @@ describe('ProductionOrderForm', () => {
   });
 
   it('shows a conflict in a banner when the order already exists', async () => {
-    render(<ProductionOrderForm />);
+    await openScreen();
 
     await save();
     await screen.findByText('Saved');
@@ -59,7 +65,7 @@ describe('ProductionOrderForm', () => {
   });
 
   it('requires a quantity before sending', async () => {
-    render(<ProductionOrderForm />);
+    await openScreen();
     const quantity = screen.getByLabelText('Quantity');
 
     await userEvent.clear(quantity);

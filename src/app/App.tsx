@@ -1,11 +1,16 @@
-import { useState } from "react";
-import { ProductionOrderForm } from "../features/production-order/ProductionOrderForm";
-import { QualityInspectionForm } from "../features/quality-inspection/QualityInspectionForm";
+import { useState } from 'react';
+import { useFormList } from '../forms/useFormList';
+import { FormScreen } from './FormScreen';
 
-type Screen = "production-order" | "quality-inspection";
+export const FORM_LIST_ERROR = 'The list of forms could not be loaded. Reload the page to try again.';
 
 export function App() {
-  const [screen, setScreen] = useState<Screen>("production-order");
+  const forms = useFormList();
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+
+  const list = forms.status === 'ready' ? forms.data : [];
+  // Until the user picks a tab, the first form is shown.
+  const currentId = list.some((form) => form.id === selectedId) ? selectedId : (list[0]?.id ?? null);
 
   return (
     <div className="layout">
@@ -13,26 +18,33 @@ export function App() {
         <img className="shellbar-logo" src="/brainr-logo.svg" alt="BRAINR" />
       </header>
 
-      <nav className="tabs">
-        <button
-          type="button"
-          className={screen === "production-order" ? "tab active" : "tab"}
-          onClick={() => setScreen("production-order")}
-        >
-          Production Order
-        </button>
-        <button
-          type="button"
-          className={screen === "quality-inspection" ? "tab active" : "tab"}
-          onClick={() => setScreen("quality-inspection")}
-        >
-          Quality Inspection
-        </button>
+      <nav className="tabs" aria-label="Forms">
+        {list.map((form) => (
+          <button
+            key={form.id}
+            type="button"
+            className={form.id === currentId ? 'tab active' : 'tab'}
+            aria-current={form.id === currentId ? 'page' : undefined}
+            onClick={() => setSelectedId(form.id)}
+          >
+            {form.title}
+          </button>
+        ))}
       </nav>
 
       <main className="content">
-        {screen === "production-order" && <ProductionOrderForm />}
-        {screen === "quality-inspection" && <QualityInspectionForm />}
+        {forms.status === 'failed' && (
+          <div role="alert" className="banner banner-negative">
+            <p>{FORM_LIST_ERROR}</p>
+          </div>
+        )}
+        {(forms.status === 'loading' || forms.status === 'idle') && (
+          <p className="message" role="status">
+            Loading…
+          </p>
+        )}
+        {forms.status === 'ready' && currentId === null && <p className="message">No forms available.</p>}
+        {currentId !== null && <FormScreen key={currentId} formId={currentId} />}
       </main>
     </div>
   );

@@ -1,6 +1,12 @@
 // Executable documentation of the backend contract (see docs/api.md).
 import { describe, expect, it } from 'vitest';
 import { todayIso } from './db';
+import { matchPath } from './routes';
+
+async function get(path: string, headers: Record<string, string> = {}) {
+  const response = await fetch(path, { headers });
+  return { status: response.status, body: await response.json() };
+}
 
 async function post(path: string, body: unknown) {
   const response = await fetch(path, {
@@ -57,5 +63,102 @@ describe('POST /api/quality-inspections', () => {
     const res = await post('/api/quality-inspections', valid);
     expect(res.status).toBe(409);
     expect(typeof res.body.message).toBe('string');
+  });
+});
+
+describe('POST /api/production-orders with batchNumber', () => {
+  const valid = { productCode: 'PRD-C', quantity: 10, productionDate: todayIso() };
+
+  it('stores a batch number when given', async () => {
+    const res = await post('/api/production-orders', { ...valid, batchNumber: 'B-42' });
+    expect(res.status).toBe(201);
+    expect(res.body.batchNumber).toBe('B-42');
+  });
+
+  it('stores null when the batch number is missing or null', async () => {
+    expect((await post('/api/production-orders', valid)).body.batchNumber).toBeNull();
+    expect((await post('/api/production-orders', { ...valid, productCode: 'PRD-B', batchNumber: null })).body.batchNumber).toBeNull();
+  });
+
+  it.each([42, '', '   '])('returns 422 for an invalid batch number (%j)', async (batchNumber) => {
+    const res = await post('/api/production-orders', { ...valid, batchNumber });
+    expect(res.status).toBe(422);
+    expect(res.body.errors).toEqual([expect.objectContaining({ field: 'batchNumber', code: 'INVALID_BATCH_NUMBER' })]);
+  });
+});
+
+describe('GET /api/forms', () => {
+  it('lists the forms for the navigation', async () => {
+    const res = await get('/api/forms');
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([
+      { id: 'production-order', title: 'Production Order' },
+      { id: 'quality-inspection', title: 'Quality Inspection' },
+    ]);
+  });
+});
+
+describe('GET /api/forms/:id', () => {
+  it('returns the base definition without a client', async () => {
+    const res = await get('/api/forms/production-order');
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: 'production-order',
+      title: 'Production Order',
+      submit: { method: 'POST', url: '/api/production-orders', errorFormat: 'errors-array' },
+    });
+    expect(res.body.fields.map((f: { name: string }) => f.name)).toEqual(['productCode', 'quantity', 'productionDate']);
+  });
+
+  it('applies the changes of the client named in X-Tenant', async () => {
+    const res = await get('/api/forms/production-order', { 'X-Tenant': 'acme' });
+    expect(res.body.fields.map((f: { name: string }) => f.name)).toEqual([
+      'productCode',
+      'quantity',
+      'productionDate',
+      'batchNumber',
+    ]);
+    expect(res.body.fields[1]).toMatchObject({ name: 'quantity', default: 500 });
+    expect(res.body.fields[3]).toEqual({ name: 'batchNumber', type: 'text', label: 'Batch number', required: true });
+  });
+
+  it('does not leak one client\'s changes into the base form', async () => {
+    await get('/api/forms/production-order', { 'X-Tenant': 'acme' });
+    const res = await get('/api/forms/production-order');
+    expect(res.body.fields).toHaveLength(3);
+    expect(res.body.fields[1]).toMatchObject({ default: 100 });
+  });
+
+  it('returns the base definition for an unknown client', async () => {
+    const base = await get('/api/forms/quality-inspection');
+    const unknown = await get('/api/forms/quality-inspection', { 'X-Tenant': 'nobody' });
+    expect(unknown.body).toEqual(base.body);
+  });
+
+  it('returns 404 for an unknown form', async () => {
+    const res = await get('/api/forms/nope');
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ message: 'Form nope not found' });
+  });
+});
+
+describe('matchPath', () => {
+  it('matches an exact path', () => {
+    expect(matchPath('/api/forms', '/api/forms')).toEqual({});
+  });
+
+  it('reads :name segments, decoded', () => {
+    expect(matchPath('/api/forms/:id', '/api/forms/production-order')).toEqual({ id: 'production-order' });
+    expect(matchPath('/api/forms/:id', '/api/forms/a%20b')).toEqual({ id: 'a b' });
+  });
+
+  it.each([
+    ['/api/forms/:id', '/api/forms'],
+    ['/api/forms/:id', '/api/forms/'],
+    ['/api/forms/:id', '/api/forms/a/b'],
+    ['/api/forms/:id', '/api/forms/%E0'],
+    ['/api/forms', '/api/products'],
+  ])('does not match %s with %s', (pattern, path) => {
+    expect(matchPath(pattern, path)).toBeNull();
   });
 });

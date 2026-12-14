@@ -33,9 +33,12 @@ Lista dos forms disponíveis, para construir a navegação.
 ```json
 [
   { "id": "production-order", "title": "Production Order" },
-  { "id": "quality-inspection", "title": "Quality Inspection" }
+  { "id": "quality-inspection", "title": "Quality Inspection" },
+  { "id": "quality-inspection-radio", "title": "Quality Inspection (radio)" }
 ]
 ```
+
+`quality-inspection-radio` é a mesma inspeção com o campo `result` como `radio` em vez de `select`. Envia para o mesmo endpoint (`POST /api/quality-inspections`).
 
 ---
 
@@ -76,8 +79,11 @@ Propriedades comuns a todos os campos: `name` (nome no pedido enviado e chave do
 | `number` | `default`, `min`, `max` (números), `integer` (booleano) |
 | `date` | `default`, `min`, `max`: data `YYYY-MM-DD` ou `"$today"` (o dia de hoje no browser) |
 | `select` | `default` (texto); `options`: lista `[{ "value", "label" }]`, ou `{ "source", "value", "label" }` para carregar as opções de um endpoint que devolve uma lista de objetos (`value` e `label` indicam as propriedades a ler) |
+| `radio` | As mesmas de `select`. Mostra todas as opções de uma vez: indicado para poucas opções |
 
 Campos vazios são enviados como `null`. Os campos `number` são enviados como números.
+
+**Tipos desconhecidos.** Um campo com um `type` que a versão do frontend em uso não conhece não impede o form de carregar: o campo aparece com um aviso, e o seu valor não é enviado. Se for `required`, o form não pode ser submetido, com uma mensagem nesse campo. Isto permite ao backend começar a usar um tipo novo antes de todos os utilizadores terem a versão do frontend que o suporta. As propriedades comuns (`name`, `label`, `required`) continuam a ser obrigatórias e verificadas.
 
 **Alterações por cliente**
 

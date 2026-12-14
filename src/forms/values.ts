@@ -1,5 +1,6 @@
 import { todayIso } from '../shared/dates';
-import { TODAY, type DateValue, type FieldDefinition } from './types';
+import { getFieldType } from './registry';
+import type { FieldDefinition } from './types';
 
 /**
  * What the inputs hold while the user edits: always strings, keyed by field name.
@@ -7,21 +8,10 @@ import { TODAY, type DateValue, type FieldDefinition } from './types';
  */
 export type FormValues = Record<string, string>;
 
-/** Turns a DateValue into a real date: TODAY becomes `today`, anything else is returned as is. */
-export function resolveDate(value: DateValue, today: string = todayIso()): string {
-  return value === TODAY ? today : value;
-}
-
 function initialValue(field: FieldDefinition, today: string): string {
-  switch (field.type) {
-    case 'number':
-      return field.default === undefined ? '' : String(field.default);
-    case 'date':
-      return field.default === undefined ? '' : resolveDate(field.default, today);
-    case 'text':
-    case 'select':
-      return field.default ?? '';
-  }
+  const fieldType = getFieldType(field.type);
+  if (fieldType?.initialValue) return fieldType.initialValue(field, today);
+  return typeof field.default === 'string' ? field.default : '';
 }
 
 /** The values a form starts with, from each field's `default`. */
@@ -29,17 +19,22 @@ export function initialValues(fields: FieldDefinition[], today: string = todayIs
   return Object.fromEntries(fields.map((field) => [field.name, initialValue(field, today)]));
 }
 
-function payloadValue(field: FieldDefinition, raw: string): unknown {
-  // An empty field is sent as null, whatever its type, so the backend never gets '' or 0 by accident.
-  if (raw.trim() === '') return null;
-  return field.type === 'number' ? Number(raw) : raw;
-}
-
 /**
- * The body to send to the backend: one property per field, converted by type
- * (e.g. a number field is sent as a number). Values of unknown fields are dropped.
+ * The body to send to the backend: one property per field, converted by its type
+ * (e.g. a number field is sent as a number). Empty fields are sent as null, so the backend
+ * never gets '' or 0 by accident. Values of unknown fields are dropped, and so are fields of
+ * an unsupported type, which the user could not fill in.
  * Run validate first: this function does not reject invalid values.
  */
 export function toPayload(fields: FieldDefinition[], values: FormValues): Record<string, unknown> {
-  return Object.fromEntries(fields.map((field) => [field.name, payloadValue(field, values[field.name] ?? '')]));
+  const payload: Record<string, unknown> = {};
+  for (const field of fields) {
+    const fieldType = getFieldType(field.type);
+    if (!fieldType) continue;
+
+    const raw = values[field.name] ?? '';
+    if (raw.trim() === '') payload[field.name] = null;
+    else payload[field.name] = fieldType.toPayload ? fieldType.toPayload(field, raw) : raw;
+  }
+  return payload;
 }

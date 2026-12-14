@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { todayIso } from '../shared/dates';
 import { SchemaForm } from './SchemaForm';
-import { TODAY, type FormDefinition, type NumberField, type SelectField } from './types';
+import type { NumberField } from './fields/NumberInput';
+import type { SelectField } from './fields/SelectInput';
+import { TODAY, type FormDefinition } from './types';
 import { OPTIONS_ERROR } from './useOptions';
 
 const productField: SelectField = {

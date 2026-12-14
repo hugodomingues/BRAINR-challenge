@@ -20,7 +20,7 @@ Registo das decisões de arquitetura e dos compromissos assumidos. Formato: cont
 
 **Contexto.** O produto vai ter centenas de ecrãs semelhantes.
 
-**Decisão.** Um ecrã é uma `FormDefinition` (`id`, `title`, `fields`, `submit`) renderizada por `SchemaForm`. `FieldDefinition` é uma união por tipo (`text`, `number`, `date`, `select`), para que cada tipo só aceite as propriedades que fazem sentido (por ex. `min` num `select` é erro de compilação). As definições são JSON simples: "hoje" é o token `"$today"`.
+**Decisão.** Um ecrã é uma `FormDefinition` (`id`, `title`, `fields`, `submit`) renderizada por `SchemaForm`. Cada tipo de campo tem a sua própria definição precisa (por ex. `NumberField` com `min`, `max` e `integer`), no ficheiro desse tipo. `FieldDefinition` é o tipo genérico, aberto, porque a lista de tipos passou a ser conhecida só em runtime (ver decisão 9). As definições são JSON simples: "hoje" é o token `"$today"`.
 
 **Alternativas.** Um componente por ecrã com componentes partilhados (continua a exigir código e deploy por ecrã); uma biblioteca de forms por JSON Schema (mais pesada do que o necessário, e menos fácil de explicar).
 
@@ -82,7 +82,7 @@ Registo das decisões de arquitetura e dos compromissos assumidos. Formato: cont
 
 **Alternativas.** zod: menos código e tipos derivados do esquema, mas é uma dependência nova e os tipos passariam a viver em dois formatos. Com quatro tipos de campo, o código à mão (cerca de 150 linhas) ainda compensa.
 
-**Por fazer.** Tipos de campo desconhecidos são hoje rejeitados (o form inteiro não carrega). O passo 4 decide se passam a mostrar um fallback.
+**Por fazer.** Cada tipo verifica as suas próprias propriedades no seu `parse` (ver decisão 9). Um tipo desconhecido já não faz falhar o form inteiro: só esse campo é substituído por um aviso.
 
 ---
 
@@ -95,3 +95,19 @@ Registo das decisões de arquitetura e dos compromissos assumidos. Formato: cont
 **Alternativas.** TanStack Query (cache, retries e deduplicação de pedidos, mas é uma dependência nova para três usos simples).
 
 **Por fazer.** Não há cache: dois selects com a mesma origem fazem dois pedidos. Se for preciso, a cache entra dentro de `useResource` sem mudar quem o usa.
+
+---
+
+## 9. Registo de tipos de campo
+
+**Contexto.** Tem de ser possível acrescentar tipos de componentes. Antes deste passo, um tipo novo obrigava a mudar cinco sítios: a união de tipos e os `switch` de `parse.ts`, `values.ts`, `validation.ts` e `SchemaField`.
+
+**Decisão.** Cada tipo é um objeto `FieldType` num único ficheiro de `src/forms/fields/`, com o componente e a lógica desse tipo: `parse` (verificação da definição em runtime), e opcionalmente `initialValue`, `validate` e `toPayload`. O registo (`registry.ts`) guarda-os por nome. O renderizador e as funções genéricas só perguntam ao registo, por isso um tipo novo é um ficheiro novo mais uma chamada a `registerFieldType`, sem mudar `SchemaForm`, `SchemaField`, `values.ts`, `validation.ts` nem `parse.ts`. Um teste prova-o: define um tipo "rating" dentro do próprio teste e usa-o num form. Todos os componentes recebem as mesmas props: `{ field, value, error, onChange }`. Acrescentou-se o tipo `radio` como primeiro caso real.
+
+O preço é a segurança de tipos: `FieldDefinition` passou de uma união fechada a um tipo aberto. A precisão mantém-se dentro de cada tipo (o `NumberInput` recebe um `NumberField`), à custa de um único cast no registo, seguro porque um campo só chega ao tipo registado com o seu próprio `type`, e foi esse tipo que o verificou.
+
+**Tipos desconhecidos.** Mostram um aviso visível em vez de partir o ecrã. O valor não é enviado (o utilizador não o pôde preencher) e, se o campo for obrigatório, o form não pode ser submetido, com a razão nesse campo. Assim o backend pode começar a usar um tipo novo antes de toda a gente ter o frontend que o suporta.
+
+**Alternativas.** Registar só o componente e manter os `switch` para o resto (um tipo novo continuaria a mudar quatro ficheiros); omitir em silêncio os campos desconhecidos (o utilizador não saberia que falta algo, e um campo obrigatório falharia no backend com uma mensagem confusa); recusar o form inteiro (um campo novo partiria ecrãs que já funcionavam).
+
+**Por fazer.** Os tipos têm de estar no bundle: carregar tipos a pedido, ou plugins por cliente, seria o passo seguinte se o número de tipos crescer muito. O ecrã Quality Inspection original continua com `select` para Result. Para mostrar o tipo `radio` sem mudar esse ecrã, o backend serve um terceiro form, `quality-inspection-radio` ("Quality Inspection (radio)"), derivado do original e com o mesmo endpoint de submissão. Apareceu como uma aba nova só com uma mudança nos dados do backend, sem alterar o frontend: é a demonstração do requisito 3.

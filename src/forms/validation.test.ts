@@ -134,3 +134,17 @@ describe('validate', () => {
     });
   });
 });
+
+describe('validateField: unknown type', () => {
+  it('blocks the submit when the field is required', () => {
+    const field: FieldDefinition = { name: 'stars', type: 'rating', label: 'Stars', required: true };
+
+    expect(validateField(field, '', today)).toBe("Stars can't be filled in with this version of the app");
+  });
+
+  it('accepts anything when the field is optional', () => {
+    const field: FieldDefinition = { name: 'stars', type: 'rating', label: 'Stars' };
+
+    expect(validateField(field, '', today)).toBeUndefined();
+  });
+});

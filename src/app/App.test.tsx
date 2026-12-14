@@ -19,6 +19,7 @@ describe('App navigation', () => {
       expect(within(nav).queryAllByRole('button').map((b) => b.textContent)).toEqual([
         'Production Order',
         'Quality Inspection',
+        'Quality Inspection (radio)',
       ]),
     );
     expect(await screen.findByRole('heading', { name: 'Production Order' })).toBeInTheDocument();
@@ -44,6 +45,17 @@ describe('App navigation', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Production Order' }));
 
     expect(await screen.findByLabelText('Quantity')).toHaveValue(100);
+  });
+
+  it('shows the inspection with radio buttons in its own tab, and saves it', async () => {
+    render(<App />);
+
+    await userEvent.click(await screen.findByRole('button', { name: 'Quality Inspection (radio)' }));
+    const result = await screen.findByRole('group', { name: 'Result' });
+    await userEvent.click(within(result).getByRole('radio', { name: 'Rejected' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Saved')).toBeInTheDocument();
   });
 
   // The only stub: the mock server can't make GET /api/forms fail.

@@ -11,6 +11,7 @@ const valid = {
     { name: 'd', type: 'date', label: 'D', default: '$today', min: '2026-01-01', max: '$today' },
     { name: 's', type: 'select', label: 'S', options: [{ value: 'a', label: 'A' }] },
     { name: 'r', type: 'select', label: 'R', options: { source: '/api/products', value: 'code', label: 'name' } },
+    { name: 'g', type: 'radio', label: 'G', default: 'a', options: [{ value: 'a', label: 'A' }] },
   ],
 };
 
@@ -23,6 +24,7 @@ describe('parseFormDefinition: definitions served by the backend', () => {
   it.each([
     ['/api/forms/production-order', {}],
     ['/api/forms/quality-inspection', {}],
+    ['/api/forms/quality-inspection-radio', {}],
     ['/api/forms/production-order', { 'X-Tenant': 'acme' }],
   ])('accepts %s (headers %j)', async (url, headers) => {
     const body: unknown = await (await fetch(url, { headers })).json();
@@ -58,7 +60,7 @@ describe('parseFormDefinition', () => {
     ['a field that is not an object', 'nope', 'fields[0]: expected an object'],
     ['a missing name', { type: 'text', label: 'T' }, 'fields[0].name: expected a non-empty string'],
     ['a missing label', { name: 't', type: 'text' }, 'fields[0].label: expected a non-empty string'],
-    ['an unknown type', { name: 't', type: 'rating', label: 'T' }, 'fields[0].type: expected one of text, number, date, select'],
+    ['a missing type', { name: 't', label: 'T' }, 'fields[0].type: expected a non-empty string'],
     ['a non-boolean required', { name: 't', type: 'text', label: 'T', required: 'yes' }, 'fields[0].required: expected a boolean'],
     ['a text default that is a number', { name: 't', type: 'text', label: 'T', default: 1 }, 'fields[0].default: expected a string'],
     ['a number default that is text', { name: 'n', type: 'number', label: 'N', default: '1' }, 'fields[0].default: expected a number'],
@@ -69,6 +71,24 @@ describe('parseFormDefinition', () => {
     ['a source without url', { name: 's', type: 'select', label: 'S', options: { value: 'a', label: 'b' } }, 'fields[0].options.source'],
   ])('rejects %s', (_case, field, message) => {
     expect(() => parseFormDefinition(withField(field as Record<string, unknown>))).toThrow(message);
+  });
+
+  it('keeps a field of an unknown type with its common properties only, for the fallback', () => {
+    const parsed = parseFormDefinition(withField({ name: 'stars', type: 'rating', label: 'Stars', required: true, max: 5 }));
+
+    expect(parsed.fields).toEqual([{ name: 'stars', type: 'rating', label: 'Stars', required: true }]);
+  });
+
+  it('still checks the common properties of a field of an unknown type', () => {
+    expect(() => parseFormDefinition(withField({ name: 'stars', type: 'rating' }))).toThrow(
+      'fields[0].label: expected a non-empty string',
+    );
+  });
+
+  it('checks the options of a radio group like those of a select', () => {
+    expect(() => parseFormDefinition(withField({ name: 'g', type: 'radio', label: 'G', options: [{ value: 'a' }] }))).toThrow(
+      'fields[0].options[0].label',
+    );
   });
 
   it('rejects two fields with the same name', () => {

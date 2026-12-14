@@ -42,15 +42,23 @@ describe('useResource', () => {
     await waitFor(() => expect(result.current).toEqual({ status: 'failed' }));
   });
 
-  it('loads again when the URL changes', async () => {
-    const { result, rerender } = renderHook(({ url }) => useResource(url, asList), {
+  it('loads again when the URL changes, and shows the new data', async () => {
+    const asIs = (body: unknown) => body;
+    const { result, rerender } = renderHook(({ url }) => useResource(url, asIs), {
       initialProps: { url: '/api/products' },
     });
-    await waitFor(() => expect(result.current).toEqual({ status: 'ready', data: 3 }));
+    await waitFor(() =>
+      expect(result.current).toEqual({ status: 'ready', data: expect.arrayContaining([expect.objectContaining({ code: 'PRD-A' })]) }),
+    );
 
     rerender({ url: '/api/forms' });
 
     expect(result.current).toEqual({ status: 'loading' });
-    await waitFor(() => expect(result.current).toEqual({ status: 'ready', data: 2 }));
+    await waitFor(() =>
+      expect(result.current).toEqual({
+        status: 'ready',
+        data: expect.arrayContaining([expect.objectContaining({ id: 'production-order' })]),
+      }),
+    );
   });
 });

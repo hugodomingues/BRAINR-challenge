@@ -1,5 +1,5 @@
 // Data that describes a form. A screen is a FormDefinition, not a component.
-// These definitions will come from the backend (plan step 3), so they must stay plain JSON:
+// These definitions come from the backend, so they must stay plain JSON:
 // no functions, no dates, no class instances.
 
 import type { SubmitConfig } from '../api/http';
@@ -10,7 +10,7 @@ export const TODAY = '$today';
 /** A date as `YYYY-MM-DD`, or TODAY. */
 export type DateValue = string;
 
-/** One choice of a select. */
+/** One choice of a select or radio group. */
 export interface Option {
   value: string;
   label: string;
@@ -27,49 +27,25 @@ export interface OptionsSource {
   label: string;
 }
 
-/** What every field has, whatever its type. */
-interface BaseField {
+/** What every field has, whatever its type. The form checks these itself. */
+export type CommonField = {
   /** Property name in the payload sent to the backend, and key of its errors. */
   name: string;
   label: string;
   required?: boolean;
-}
-
-export interface TextField extends BaseField {
-  type: 'text';
-  default?: string;
-}
-
-/** Sent to the backend as a number, not as the text typed in the input. */
-export interface NumberField extends BaseField {
-  type: 'number';
-  default?: number;
-  min?: number;
-  max?: number;
-  /** Only whole numbers are accepted. */
-  integer?: boolean;
-}
-
-export interface DateField extends BaseField {
-  type: 'date';
-  default?: DateValue;
-  min?: DateValue;
-  max?: DateValue;
-}
-
-export interface SelectField extends BaseField {
-  type: 'select';
-  default?: string;
-  options: Option[] | OptionsSource;
-}
+};
 
 /**
- * One field of a form. A union per type, so each type only accepts the properties
- * that make sense for it (e.g. `min` on a select is a compile error).
+ * One field of a form, of any type.
+ *
+ * Open on purpose: field types are registered at runtime (see registry.ts), so neither the list
+ * of types nor their own properties are known here. Each field type declares its precise
+ * definition in its own file (e.g. `NumberField` in fields/NumberInput.tsx).
  */
-export type FieldDefinition = TextField | NumberField | DateField | SelectField;
-
-export type FieldType = FieldDefinition['type'];
+export type FieldDefinition = CommonField & {
+  type: string;
+  [property: string]: unknown;
+};
 
 /** A whole screen: what to show and where to send it. */
 export interface FormDefinition {

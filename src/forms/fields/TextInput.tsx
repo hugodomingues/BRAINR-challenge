@@ -1,6 +1,10 @@
 import { FormField } from '../FormField';
-import type { TextField } from '../types';
+import { defined, optionalString } from '../json';
+import type { FieldType } from '../registry';
+import type { CommonField } from '../types';
 import type { FieldProps } from './types';
+
+export type TextField = CommonField & { type: 'text'; default?: string };
 
 export function TextInput({ field, value, error, onChange }: FieldProps<TextField>) {
   return (
@@ -18,3 +22,10 @@ export function TextInput({ field, value, error, onChange }: FieldProps<TextFiel
     </FormField>
   );
 }
+
+export const textFieldType: FieldType<TextField> = {
+  type: 'text',
+  component: TextInput,
+  parse: (json, common, path) =>
+    defined({ ...common, type: 'text', default: optionalString(json.default, `${path}.default`) }),
+};

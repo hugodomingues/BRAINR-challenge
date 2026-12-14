@@ -1,3 +1,4 @@
+import { object, text } from './json';
 import type { Option, OptionsSource } from './types';
 
 function isObject(value: unknown): value is Record<string, unknown> {
@@ -28,4 +29,32 @@ export function toOptions(body: unknown, source: OptionsSource): Option[] {
     if (value !== undefined && label !== undefined) options.push({ value, label });
   }
   return options;
+}
+
+/** Checks the `options` of a field definition: a static list, or where to load them from. */
+export function parseOptionList(value: unknown, path: string): Option[] | OptionsSource {
+  if (Array.isArray(value)) {
+    return value.map((item, index) => {
+      const option = object(item, `${path}[${index}]`);
+      return {
+        value: text(option.value, `${path}[${index}].value`),
+        label: text(option.label, `${path}[${index}].label`),
+      };
+    });
+  }
+  const source = object(value, path);
+  return {
+    source: text(source.source, `${path}.source`),
+    value: text(source.value, `${path}.value`),
+    label: text(source.label, `${path}.label`),
+  };
+}
+
+/**
+ * Message when a value is not one of the field's static options. Options loaded from an
+ * endpoint are only known at runtime, so those are left to the backend.
+ */
+export function checkOption(label: string, options: Option[] | OptionsSource, value: string): string | undefined {
+  if (!Array.isArray(options)) return undefined;
+  return options.some((option) => option.value === value) ? undefined : `${label} is not a valid option`;
 }

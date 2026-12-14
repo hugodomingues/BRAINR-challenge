@@ -1,121 +1,28 @@
 // Runtime checks for form definitions, which come from the network: TypeScript types say
 // nothing about what the backend actually sends. Each function returns a clean object with
 // only the known properties, or throws an Error whose message says where the problem is
-// (e.g. `fields[1].min: expected a number`).
+// (e.g. `fields[1].min: expected a number`). Each field type checks its own properties
+// (see registry.ts); this file checks the rest.
 
 import type { ErrorFormat } from '../api/errors/types';
 import type { SubmitConfig } from '../api/http';
-import { isIsoDate } from '../shared/dates';
-import { TODAY, type FieldDefinition, type FormDefinition, type Option, type OptionsSource } from './types';
-
-type Json = Record<string, unknown>;
-
-function fail(path: string, expected: string): never {
-  throw new Error(`${path}: expected ${expected}`);
-}
-
-function object(value: unknown, path: string): Json {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) fail(path, 'an object');
-  return value as Json;
-}
-
-function text(value: unknown, path: string): string {
-  if (typeof value !== 'string' || value.trim() === '') fail(path, 'a non-empty string');
-  return value;
-}
-
-function optionalString(value: unknown, path: string): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string') fail(path, 'a string');
-  return value;
-}
-
-function optionalNumber(value: unknown, path: string): number | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'number' || !Number.isFinite(value)) fail(path, 'a number');
-  return value;
-}
-
-function optionalBoolean(value: unknown, path: string): boolean | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'boolean') fail(path, 'a boolean');
-  return value;
-}
-
-function optionalDate(value: unknown, path: string): string | undefined {
-  if (value === undefined) return undefined;
-  if (typeof value !== 'string' || (value !== TODAY && !isIsoDate(value))) fail(path, `a YYYY-MM-DD date or "${TODAY}"`);
-  return value;
-}
-
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], path: string): T {
-  if (!allowed.includes(value as T)) fail(path, `one of ${allowed.join(', ')}`);
-  return value as T;
-}
-
-/** Leaves out undefined properties, so a parsed field equals the JSON it came from. */
-function defined<T extends Json>(value: T): T {
-  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
-}
-
-function parseOptions(value: unknown, path: string): Option[] | OptionsSource {
-  if (Array.isArray(value)) {
-    return value.map((item, index) => {
-      const option = object(item, `${path}[${index}]`);
-      return {
-        value: text(option.value, `${path}[${index}].value`),
-        label: text(option.label, `${path}[${index}].label`),
-      };
-    });
-  }
-  const source = object(value, path);
-  return {
-    source: text(source.source, `${path}.source`),
-    value: text(source.value, `${path}.value`),
-    label: text(source.label, `${path}.label`),
-  };
-}
-
-const FIELD_TYPES = ['text', 'number', 'date', 'select'] as const;
+import { defined, fail, object, oneOf, optionalBoolean, text } from './json';
+import { getFieldType } from './registry';
+import type { FieldDefinition, FormDefinition } from './types';
 
 function parseField(value: unknown, path: string): FieldDefinition {
-  const field = object(value, path);
-  const base = {
-    name: text(field.name, `${path}.name`),
-    label: text(field.label, `${path}.label`),
-    required: optionalBoolean(field.required, `${path}.required`),
-  };
+  const json = object(value, path);
+  const common = defined({
+    name: text(json.name, `${path}.name`),
+    label: text(json.label, `${path}.label`),
+    required: optionalBoolean(json.required, `${path}.required`),
+  });
+  const type = text(json.type, `${path}.type`);
 
-  // Unknown types are rejected for now: plan step 4 decides how to show them.
-  const type = oneOf(field.type, FIELD_TYPES, `${path}.type`);
-  switch (type) {
-    case 'text':
-      return defined({ ...base, type, default: optionalString(field.default, `${path}.default`) });
-    case 'number':
-      return defined({
-        ...base,
-        type,
-        default: optionalNumber(field.default, `${path}.default`),
-        min: optionalNumber(field.min, `${path}.min`),
-        max: optionalNumber(field.max, `${path}.max`),
-        integer: optionalBoolean(field.integer, `${path}.integer`),
-      });
-    case 'date':
-      return defined({
-        ...base,
-        type,
-        default: optionalDate(field.default, `${path}.default`),
-        min: optionalDate(field.min, `${path}.min`),
-        max: optionalDate(field.max, `${path}.max`),
-      });
-    case 'select':
-      return defined({
-        ...base,
-        type,
-        default: optionalString(field.default, `${path}.default`),
-        options: parseOptions(field.options, `${path}.options`),
-      });
-  }
+  const fieldType = getFieldType(type);
+  // An unknown type is kept with its common properties only, so the screen shows a fallback for
+  // that one field instead of failing as a whole (see fields/UnsupportedField.tsx).
+  return fieldType ? fieldType.parse(json, common, path) : { ...common, type };
 }
 
 const METHODS = ['POST', 'PUT', 'PATCH'] as const;

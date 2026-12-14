@@ -1,23 +1,13 @@
-import { DateInput } from './fields/DateInput';
-import { NumberInput } from './fields/NumberInput';
-import { SelectInput } from './fields/SelectInput';
-import { TextInput } from './fields/TextInput';
+import { UnsupportedField } from './fields/UnsupportedField';
 import type { FieldProps } from './fields/types';
+import { getFieldType } from './registry';
 
-/**
- * Renders the component for a field's type.
- * A plain switch for now: plan step 4 replaces it with a registry, so new types need no change here.
- */
+/** Renders the component registered for a field's type, or a visible fallback for unknown types. */
 export function SchemaField(props: FieldProps) {
-  const { field } = props;
-  switch (field.type) {
-    case 'text':
-      return <TextInput {...props} field={field} />;
-    case 'number':
-      return <NumberInput {...props} field={field} />;
-    case 'date':
-      return <DateInput {...props} field={field} />;
-    case 'select':
-      return <SelectInput {...props} field={field} />;
-  }
+  const fieldType = getFieldType(props.field.type);
+  if (!fieldType) return <UnsupportedField {...props} />;
+
+  // Looked up from the registry, not created here, so its identity is stable between renders.
+  const Component = fieldType.component;
+  return <Component {...props} />;
 }

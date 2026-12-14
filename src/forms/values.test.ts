@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TODAY, type FieldDefinition } from './types';
-import { initialValues, resolveDate, toPayload } from './values';
+import { resolveDate } from './today';
+import { initialValues, toPayload } from './values';
 
 const today = '2026-12-13';
 
@@ -85,5 +86,20 @@ describe('toPayload', () => {
     const values = { quantity: '5', somethingElse: 'x' };
 
     expect(toPayload(fields, values)).not.toHaveProperty('somethingElse');
+  });
+});
+
+describe('fields of an unknown type', () => {
+  const unknown: FieldDefinition[] = [
+    { name: 'quantity', type: 'number', label: 'Quantity', default: 5 },
+    { name: 'stars', type: 'rating', label: 'Stars', default: 3 },
+  ];
+
+  it('start empty unless their default is a string', () => {
+    expect(initialValues(unknown, today)).toEqual({ quantity: '5', stars: '' });
+  });
+
+  it('are left out of the payload, because the user could not fill them in', () => {
+    expect(toPayload(unknown, { quantity: '5', stars: '4' })).toEqual({ quantity: 5 });
   });
 });

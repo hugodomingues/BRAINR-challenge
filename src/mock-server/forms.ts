@@ -31,38 +31,51 @@ export interface FormOverride {
 
 const productOptions = { source: '/api/products', value: 'code', label: 'name' };
 
-const BASE_FORMS: FormSpec[] = [
-  {
-    id: 'production-order',
-    title: 'Production Order',
-    submit: { method: 'POST', url: '/api/production-orders', errorFormat: 'errors-array' },
-    fields: [
-      { name: 'productCode', type: 'select', label: 'Product', required: true, default: 'PRD-A', options: productOptions },
-      { name: 'quantity', type: 'number', label: 'Quantity', required: true, default: 100 },
-      { name: 'productionDate', type: 'date', label: 'Production date', required: true, default: '$today' },
-    ],
-  },
-  {
-    id: 'quality-inspection',
-    title: 'Quality Inspection',
-    submit: { method: 'POST', url: '/api/quality-inspections', errorFormat: 'field-errors-map' },
-    fields: [
-      { name: 'productCode', type: 'select', label: 'Product', required: true, default: 'PRD-B', options: productOptions },
-      {
-        name: 'result',
-        type: 'select',
-        label: 'Result',
-        required: true,
-        default: 'APPROVED',
-        options: [
-          { value: 'APPROVED', label: 'Approved' },
-          { value: 'REJECTED', label: 'Rejected' },
-        ],
-      },
-      { name: 'inspectionDate', type: 'date', label: 'Inspection date', required: true, default: '$today' },
-    ],
-  },
-];
+const productionOrder: FormSpec = {
+  id: 'production-order',
+  title: 'Production Order',
+  submit: { method: 'POST', url: '/api/production-orders', errorFormat: 'errors-array' },
+  fields: [
+    { name: 'productCode', type: 'select', label: 'Product', required: true, default: 'PRD-A', options: productOptions },
+    { name: 'quantity', type: 'number', label: 'Quantity', required: true, default: 100 },
+    { name: 'productionDate', type: 'date', label: 'Production date', required: true, default: '$today' },
+  ],
+};
+
+const qualityInspection: FormSpec = {
+  id: 'quality-inspection',
+  title: 'Quality Inspection',
+  submit: { method: 'POST', url: '/api/quality-inspections', errorFormat: 'field-errors-map' },
+  fields: [
+    { name: 'productCode', type: 'select', label: 'Product', required: true, default: 'PRD-B', options: productOptions },
+    {
+      name: 'result',
+      type: 'select',
+      label: 'Result',
+      required: true,
+      default: 'APPROVED',
+      options: [
+        { value: 'APPROVED', label: 'Approved' },
+        { value: 'REJECTED', label: 'Rejected' },
+      ],
+    },
+    { name: 'inspectionDate', type: 'date', label: 'Inspection date', required: true, default: '$today' },
+  ],
+};
+
+/**
+ * The same inspection, with Result as radio buttons: shows the `radio` field type next to the
+ * original screen. Derived rather than copied, so a change to the inspection reaches both, and
+ * both save through the same endpoint.
+ */
+const qualityInspectionRadio: FormSpec = {
+  ...qualityInspection,
+  id: 'quality-inspection-radio',
+  title: 'Quality Inspection (radio)',
+  fields: qualityInspection.fields.map((field) => (field.name === 'result' ? { ...field, type: 'radio' } : field)),
+};
+
+const BASE_FORMS: FormSpec[] = [productionOrder, qualityInspection, qualityInspectionRadio];
 
 /** Changes per client (tenant id → form id → changes). Unknown clients get the base forms. */
 const OVERRIDES: Record<string, Record<string, FormOverride>> = {

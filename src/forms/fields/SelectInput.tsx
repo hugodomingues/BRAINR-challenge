@@ -1,7 +1,16 @@
 import { FormField } from '../FormField';
-import type { SelectField } from '../types';
+import { defined, optionalString } from '../json';
+import { checkOption, parseOptionList } from '../options';
+import type { FieldType } from '../registry';
+import type { CommonField, Option, OptionsSource } from '../types';
 import { useOptions } from '../useOptions';
 import type { FieldProps } from './types';
+
+export type SelectField = CommonField & {
+  type: 'select';
+  default?: string;
+  options: Option[] | OptionsSource;
+};
 
 export function SelectInput({ field, value, error, onChange }: FieldProps<SelectField>) {
   const options = useOptions(field.options);
@@ -35,3 +44,16 @@ export function SelectInput({ field, value, error, onChange }: FieldProps<Select
     </FormField>
   );
 }
+
+export const selectFieldType: FieldType<SelectField> = {
+  type: 'select',
+  component: SelectInput,
+  parse: (json, common, path) =>
+    defined({
+      ...common,
+      type: 'select',
+      default: optionalString(json.default, `${path}.default`),
+      options: parseOptionList(json.options, `${path}.options`),
+    }),
+  validate: (field, value) => checkOption(field.label, field.options, value),
+};

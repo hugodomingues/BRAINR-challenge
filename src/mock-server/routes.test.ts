@@ -94,6 +94,7 @@ describe('GET /api/forms', () => {
     expect(res.body).toEqual([
       { id: 'production-order', title: 'Production Order' },
       { id: 'quality-inspection', title: 'Quality Inspection' },
+      { id: 'quality-inspection-radio', title: 'Quality Inspection (radio)' },
     ]);
   });
 });
@@ -133,6 +134,16 @@ describe('GET /api/forms/:id', () => {
     const base = await get('/api/forms/quality-inspection');
     const unknown = await get('/api/forms/quality-inspection', { 'X-Tenant': 'nobody' });
     expect(unknown.body).toEqual(base.body);
+  });
+
+  it('serves the inspection with Result as radio buttons, otherwise identical', async () => {
+    const original = (await get('/api/forms/quality-inspection')).body;
+    const radio = (await get('/api/forms/quality-inspection-radio')).body;
+
+    expect(radio.title).toBe('Quality Inspection (radio)');
+    expect(radio.submit).toEqual(original.submit);
+    expect(radio.fields[1]).toEqual({ ...original.fields[1], type: 'radio' });
+    expect([radio.fields[0], radio.fields[2]]).toEqual([original.fields[0], original.fields[2]]);
   });
 
   it('returns 404 for an unknown form', async () => {

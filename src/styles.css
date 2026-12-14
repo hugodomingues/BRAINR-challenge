@@ -283,3 +283,47 @@ body {
   background: var(--semantic-critical-light);
   border-left-color: var(--semantic-critical-main);
 }
+
+/* Radio groups ------------------------------------------------------------- */
+
+.radio-group {
+  margin: 0;
+  padding: 0;
+  border: none;
+  min-width: 0;
+}
+
+.radio-group legend {
+  padding: 0;
+  margin-bottom: var(--spacing-tiny);
+  color: var(--text-main);
+}
+
+.card .radio {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--spacing-x-short);
+  cursor: pointer;
+}
+
+.card input[type='radio'] {
+  height: auto;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--action-main);
+}
+
+/* Fields of a type this version can't show -------------------------------- */
+
+.field-label {
+  color: var(--text-main);
+}
+
+.unsupported {
+  margin: 0;
+  padding: var(--spacing-x-short) var(--spacing-short);
+  border: 1px dashed var(--borders-form-default);
+  border-radius: var(--corner-radius-medium);
+  background: var(--background-layout-base);
+  color: var(--text-secondary);
+}

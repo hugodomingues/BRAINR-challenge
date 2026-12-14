@@ -2,6 +2,50 @@
 
 > Este enunciado também está disponível numa versão formatada: abre [`ENUNCIADO.html`](ENUNCIADO.html) no browser.
 
+## A solução
+
+Os ecrãs passaram a ser **dados**: o backend serve a definição de cada form (campos, tipos, valores por omissão, para onde submeter), e um único componente, `SchemaForm`, desenha qualquer form a partir dela. As decisões, as alternativas e o que ficou por fazer estão em [`DECISIONS.md`](DECISIONS.md). O plano que guiou o trabalho está em [`plan_work.md`](plan_work.md).
+
+| Requisito | Como foi resolvido |
+| --------- | ------------------ |
+| 1. Centenas de interfaces semelhantes | Um ecrã é uma definição JSON (`FormDefinition`) desenhada por `SchemaForm`. Não há componentes por ecrã: a pasta `src/features/` desapareceu. |
+| 2. Campos diferentes por cliente | O cliente vai no header `X-Tenant`. O backend junta a definição base com as alterações desse cliente e devolve uma definição final: o frontend não sabe que existem clientes. |
+| 3. Alterações sem novo deploy do frontend | As definições e a lista de forms (`GET /api/forms`, `GET /api/forms/:id`) vêm do backend, e as abas são construídas a partir dela. A aba "Quality Inspection (radio)" foi acrescentada só com dados do backend. |
+| 4. Novos tipos de componentes | Registo de tipos de campo (`src/forms/registry.ts`): um tipo novo é um ficheiro em `src/forms/fields/` mais uma linha no registo. Um tipo que esta versão não conhece mostra um aviso nesse campo, em vez de partir o ecrã. |
+| 5. Erros de validação e conflitos | Os dois formatos de erro do backend são convertidos num único tipo (`SubmitError`). Erros de campo aparecem junto ao campo; conflitos e erros gerais, num banner. |
+
+### Como experimentar
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm test           # 230 testes
+```
+
+- **Erros de validação:** em Production Order, põe a quantidade a 9999, ou uma data no passado, e guarda.
+- **Conflitos:** guarda o mesmo Production Order duas vezes.
+- **Campos por cliente:** abre http://localhost:5173/?tenant=acme. O Production Order deste cliente tem um campo obrigatório "Batch number" e a quantidade começa em 500.
+- **Tipo de campo novo:** a aba "Quality Inspection (radio)" é a mesma inspeção, com Result como radio buttons.
+
+### Onde está cada coisa
+
+```
+src/
+  app/                  App, navegação (abas a partir de GET /api/forms) e FormScreen
+  api/                  cliente HTTP, header X-Tenant, useResource, conversão dos erros do backend
+  forms/                SchemaForm, registo de tipos, valores, validação, verificação das definições
+    fields/             um ficheiro por tipo de campo (componente + lógica)
+  shared/               funções pequenas e puras (datas)
+  mock-server/          backend simulado: rotas, definições dos forms e alterações por cliente
+docs/api.md             contrato da API, incluindo o formato das definições
+DECISIONS.md            decisões, alternativas e o que ficou por fazer
+plan_work.md            plano do trabalho
+```
+
+---
+
+O enunciado original segue abaixo, sem alterações.
+
 Obrigado por participares nesta etapa. Este exercício não é um teste de "fazer funcionar": a aplicação já funciona. Interessa-nos perceber **como pensas a evolução de uma base de código** e **como defendes as decisões que tomas**.
 
 ## Contexto

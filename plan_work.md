@@ -1,5 +1,7 @@
 # Plano de tarefas para o projeto
 
+> Plano escrito antes da implementação. Os nomes foram alinhados com o código (`FieldDefinition`, `FormDefinition`). Onde a implementação se afastou do plano, a razão está em [`DECISIONS.md`](DECISIONS.md): o tipo `checkbox` e esconder campos por cliente ficaram por fazer, e o tipo novo do passo 4 foi `radio`.
+
 ## 1. Tratamento de erros da API
 
 Ter uma camada que faz parse das respostas de erro da API (validação ou conflitos), para que um **componente único** trate da apresentação destes erros.
@@ -22,7 +24,7 @@ Os dois endpoints devolvem erros em formatos diferentes (inconsistência conheci
 Um form genérico, tendo em conta que vai ser usado em diversas interfaces.
 
 - Definir um componente geral de formulário.
-- Definir um `FormField`:
+- Definir um `FieldDefinition` (a descrição de um campo, em dados; no código, `FormField` é o componente que desenha o label, o input e o erro):
 
   | Propriedade | Descrição |
   | ----------- | --------- |
@@ -38,13 +40,13 @@ Um form genérico, tendo em conta que vai ser usado em diversas interfaces.
 
 A definição do form deve ser guardada no backend, para que uma alteração não obrigue a um novo deploy do frontend.
 
-Estrutura da definição vinda do backend (`FormVariable`):
+Estrutura da definição vinda do backend (`FormDefinition`):
 
 | Propriedade | Descrição |
 | ----------- | --------- |
 | `id`        | Identificador do form |
 | `title`     | Título apresentado no ecrã |
-| `fields`    | Lista de `FormField` (ver ponto 2) |
+| `fields`    | Lista de `FieldDefinition` (ver ponto 2) |
 | `submit`    | Como submeter o form: `{ method: "POST", url: "/api/production-orders", errorFormat: "errors-array" }`. O `errorFormat` indica qual parser do ponto 1 usar (substitui o `errorMessage`, porque os erros vêm da resposta da submissão e não da definição do form) |
 
 ### Campos diferentes por cliente
